@@ -89,5 +89,5 @@ La demostración principal seguirá este flujo:
 
 ## Estado del proyecto
 
-Actualmente se encuentra en fase de planificación. El modelo de dominio, el modelo de datos, el contrato de API y la estrategia de pruebas ya están definidos. La implementación comenzará después de inicializar Git y crear la primera rama de trabajo.
+La fase de planificación está cerrada. El modelo de dominio, el modelo de datos, el contrato de API y la estrategia de pruebas están definidos. La implementación puede comenzar en una nueva rama de funcionalidad a partir de esta base.
 
