@@ -12,6 +12,7 @@ import com.portafolio.agenda.web.dto.CancelBookingRequest;
 import com.portafolio.agenda.web.dto.CreateBookingRequest;
 import com.portafolio.agenda.web.dto.RescheduleBookingRequest;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Size;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -22,8 +23,10 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.validation.annotation.Validated;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -32,6 +35,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/bookings")
+@Validated
 public class BookingController {
 
     private final BookingApplicationService bookingApplicationService;
@@ -63,13 +67,18 @@ public class BookingController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public BookingResponse create(@Valid @RequestBody CreateBookingRequest request) {
+    public BookingResponse create(
+            @RequestHeader(value = "Idempotency-Key", required = false)
+            @Size(max = 120, message = "Idempotency-Key no puede superar 120 caracteres")
+            String idempotencyKey,
+            @Valid @RequestBody CreateBookingRequest request
+    ) {
         return BookingResponse.from(bookingApplicationService.create(new CreateBookingCommand(
                 request.serviceId(),
                 request.customerName(),
                 request.customerContact(),
                 request.startsAt()
-        )));
+        ), idempotencyKey));
     }
 
     @GetMapping("/{bookingId}")

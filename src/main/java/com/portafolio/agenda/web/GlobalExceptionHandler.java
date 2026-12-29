@@ -27,7 +27,8 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(DomainRuleViolationException.class)
     ResponseEntity<ApiErrorResponse> handleDomainRule(DomainRuleViolationException exception, HttpServletRequest request) {
         HttpStatus status = switch (exception.getCode()) {
-            case "BOOKING_OVERLAP", "SERVICE_NAME_EXISTS", "INVALID_STATUS_TRANSITION" -> HttpStatus.CONFLICT;
+            case "BOOKING_OVERLAP", "SERVICE_NAME_EXISTS", "INVALID_STATUS_TRANSITION",
+                 "IDEMPOTENCY_KEY_REUSED" -> HttpStatus.CONFLICT;
             default -> HttpStatus.UNPROCESSABLE_ENTITY;
         };
         return response(request, status, exception.getCode(), exception.getMessage());

@@ -15,6 +15,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -77,7 +78,7 @@ class WebApiTest {
 
     @Test
     void translatesBusinessConflictTo409() throws Exception {
-        when(bookingApplicationService.create(any()))
+        when(bookingApplicationService.create(any(), nullable(String.class)))
                 .thenThrow(new DomainRuleViolationException(
                         "BOOKING_OVERLAP",
                         "El servicio ya tiene una reserva en ese horario"

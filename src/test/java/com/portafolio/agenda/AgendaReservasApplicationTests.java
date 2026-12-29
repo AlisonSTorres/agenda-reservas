@@ -5,6 +5,7 @@ import com.portafolio.agenda.persistence.BookingRepository;
 import com.portafolio.agenda.persistence.BusinessHoursRepository;
 import com.portafolio.agenda.persistence.BusinessServiceRepository;
 import com.portafolio.agenda.persistence.IdempotencyKeyRepository;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -34,6 +35,9 @@ class AgendaReservasApplicationTests {
 
     @MockitoBean
     private IdempotencyKeyRepository idempotencyKeyRepository;
+
+    @MockitoBean
+    private EntityManager entityManager;
 
     @Test
     void contextLoads() {

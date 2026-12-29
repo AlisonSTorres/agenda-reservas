@@ -1,6 +1,7 @@
 package com.portafolio.agenda.application.service;
 
 import com.portafolio.agenda.application.ResourceNotFoundException;
+import com.portafolio.agenda.application.IdempotencyRequestHasher;
 import com.portafolio.agenda.application.command.BookingSearchQuery;
 import com.portafolio.agenda.application.command.CancelBookingCommand;
 import com.portafolio.agenda.application.command.CreateBookingCommand;
@@ -10,12 +11,15 @@ import com.portafolio.agenda.domain.booking.AuditAction;
 import com.portafolio.agenda.domain.booking.Booking;
 import com.portafolio.agenda.domain.booking.BookingAudit;
 import com.portafolio.agenda.domain.booking.BookingStatus;
+import com.portafolio.agenda.domain.idempotency.IdempotencyKey;
 import com.portafolio.agenda.domain.schedule.BusinessHours;
 import com.portafolio.agenda.domain.service.BusinessService;
 import com.portafolio.agenda.persistence.BookingAuditRepository;
 import com.portafolio.agenda.persistence.BookingRepository;
 import com.portafolio.agenda.persistence.BusinessHoursRepository;
 import com.portafolio.agenda.persistence.BusinessServiceRepository;
+import com.portafolio.agenda.persistence.IdempotencyKeyRepository;
+import jakarta.persistence.EntityManager;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -30,24 +34,35 @@ import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Service
 public class BookingApplicationService {
 
     private static final String DEMO_ACTOR = "admin-demo";
+    private static final long IDEMPOTENCY_TTL_HOURS = 24;
+    private static final Pattern BOOKING_ID_PATTERN = Pattern.compile(
+            "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-5][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}"
+    );
 
     private final BusinessServiceRepository serviceRepository;
     private final BusinessHoursRepository businessHoursRepository;
     private final BookingRepository bookingRepository;
     private final BookingAuditRepository auditRepository;
+    private final IdempotencyKeyRepository idempotencyKeyRepository;
     private final Clock clock;
     private final ZoneId businessZone;
+
+    private final EntityManager entityManager;
 
     public BookingApplicationService(
             BusinessServiceRepository serviceRepository,
             BusinessHoursRepository businessHoursRepository,
             BookingRepository bookingRepository,
             BookingAuditRepository auditRepository,
+            IdempotencyKeyRepository idempotencyKeyRepository,
+            EntityManager entityManager,
             Clock clock,
             @Value("${app.timezone:America/Santiago}") String timezone
     ) {
@@ -55,12 +70,45 @@ public class BookingApplicationService {
         this.businessHoursRepository = businessHoursRepository;
         this.bookingRepository = bookingRepository;
         this.auditRepository = auditRepository;
+        this.idempotencyKeyRepository = idempotencyKeyRepository;
+        this.entityManager = entityManager;
         this.clock = clock;
         this.businessZone = ZoneId.of(timezone);
     }
 
     @Transactional
     public Booking create(CreateBookingCommand command) {
+        return create(command, null);
+    }
+
+    @Transactional
+    public Booking create(CreateBookingCommand command, String idempotencyKey) {
+        String normalizedKey = normalizeIdempotencyKey(idempotencyKey);
+        String requestHash = normalizedKey == null ? null : IdempotencyRequestHasher.hash(command);
+        if (normalizedKey != null) {
+            lockIdempotencyKey(normalizedKey);
+            Booking replay = findReplay(normalizedKey, requestHash);
+            if (replay != null) {
+                return replay;
+            }
+        }
+
+        Booking booking = createBooking(command);
+        if (normalizedKey != null) {
+            Instant now = clock.instant();
+            idempotencyKeyRepository.saveAndFlush(new IdempotencyKey(
+                    normalizedKey,
+                    requestHash,
+                    201,
+                    "{\"bookingId\":\"" + booking.getId() + "\"}",
+                    now,
+                    now.plus(IDEMPOTENCY_TTL_HOURS, ChronoUnit.HOURS)
+            ));
+        }
+        return booking;
+    }
+
+    private Booking createBooking(CreateBookingCommand command) {
         BusinessService service = findService(command.serviceId());
         ensureServiceActive(service);
         Instant startsAt = requiredInstant(command.startsAt());
@@ -68,6 +116,7 @@ public class BookingApplicationService {
 
         validateNotInPast(startsAt);
         validateBusinessHours(startsAt, endsAt);
+        lockBookingSlot(service.getId(), startsAt, endsAt);
         ensureNoOverlap(service, startsAt, endsAt, null);
 
         try {
@@ -82,6 +131,75 @@ public class BookingApplicationService {
             return booking;
         } catch (DataIntegrityViolationException exception) {
             throw translateOverlap(exception);
+        }
+    }
+
+    private String normalizeIdempotencyKey(String value) {
+        if (value == null) {
+            return null;
+        }
+        String normalized = value.trim();
+        if (normalized.isEmpty() || normalized.length() > 120) {
+            throw new DomainRuleViolationException(
+                    "INVALID_IDEMPOTENCY_KEY",
+                    "Idempotency-Key debe tener entre 1 y 120 caracteres"
+            );
+        }
+        return normalized;
+    }
+
+    private void lockIdempotencyKey(String key) {
+        acquireAdvisoryLock(key);
+    }
+
+    private void lockBookingSlot(UUID serviceId, Instant startsAt, Instant endsAt) {
+        acquireAdvisoryLock(serviceId + "|" + startsAt + "|" + endsAt);
+    }
+
+    private void acquireAdvisoryLock(String lockKey) {
+        entityManager.createNativeQuery(
+                        "select pg_advisory_xact_lock(hashtextextended(:key, 0))"
+                )
+                .setParameter("key", lockKey)
+                .getSingleResult();
+    }
+
+    private Booking findReplay(String key, String requestHash) {
+        return idempotencyKeyRepository.findById(key)
+                .map(record -> {
+                    if (!record.getExpiresAt().isAfter(clock.instant())) {
+                        idempotencyKeyRepository.delete(record);
+                        idempotencyKeyRepository.flush();
+                        return null;
+                    }
+                    if (!record.getRequestHash().equals(requestHash)) {
+                        throw new DomainRuleViolationException(
+                                "IDEMPOTENCY_KEY_REUSED",
+                                "La Idempotency-Key ya fue usada con datos diferentes"
+                        );
+                    }
+                    UUID bookingId = extractBookingId(record.getResponseBody());
+                    return bookingRepository.findById(bookingId)
+                            .orElseThrow(() -> new ResourceNotFoundException("reserva idempotente", bookingId));
+                })
+                .orElse(null);
+    }
+
+    private UUID extractBookingId(String responseBody) {
+        Matcher matcher = BOOKING_ID_PATTERN.matcher(responseBody);
+        if (!matcher.find()) {
+            throw new DomainRuleViolationException(
+                    "INVALID_IDEMPOTENCY_RECORD",
+                    "El registro de idempotencia no tiene un formato válido"
+            );
+        }
+        try {
+            return UUID.fromString(matcher.group());
+        } catch (IllegalArgumentException exception) {
+            throw new DomainRuleViolationException(
+                    "INVALID_IDEMPOTENCY_RECORD",
+                    "El registro de idempotencia no tiene una reserva válida"
+            );
         }
     }
 

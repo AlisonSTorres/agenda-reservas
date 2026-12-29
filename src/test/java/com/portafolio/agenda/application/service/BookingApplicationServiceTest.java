@@ -12,6 +12,9 @@ import com.portafolio.agenda.persistence.BookingAuditRepository;
 import com.portafolio.agenda.persistence.BookingRepository;
 import com.portafolio.agenda.persistence.BusinessHoursRepository;
 import com.portafolio.agenda.persistence.BusinessServiceRepository;
+import com.portafolio.agenda.persistence.IdempotencyKeyRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.Query;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -55,6 +58,15 @@ class BookingApplicationServiceTest {
     @Mock
     private BookingAuditRepository auditRepository;
 
+    @Mock
+    private IdempotencyKeyRepository idempotencyKeyRepository;
+
+    @Mock
+    private EntityManager entityManager;
+
+    @Mock
+    private Query nativeQuery;
+
     private BookingApplicationService applicationService;
     private BusinessService service;
     private BusinessHours thursdayHours;
@@ -66,6 +78,8 @@ class BookingApplicationServiceTest {
                 businessHoursRepository,
                 bookingRepository,
                 auditRepository,
+                idempotencyKeyRepository,
+                entityManager,
                 Clock.fixed(NOW, ZoneOffset.UTC),
                 "America/Santiago"
         );
@@ -80,6 +94,7 @@ class BookingApplicationServiceTest {
         givenActiveService();
         givenServiceId();
         givenThursdayBusinessHours();
+        givenAdvisoryLock();
         givenNoOverlap();
         when(bookingRepository.saveAndFlush(any(Booking.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
@@ -121,6 +136,7 @@ class BookingApplicationServiceTest {
         givenActiveService();
         givenServiceId();
         givenThursdayBusinessHours();
+        givenAdvisoryLock();
         when(bookingRepository.findConfirmedOverlaps(
                 eq(SERVICE_ID),
                 any(Instant.class),
@@ -175,5 +191,11 @@ class BookingApplicationServiceTest {
                 any(Instant.class),
                 isNull()
         )).thenReturn(List.of());
+    }
+
+    private void givenAdvisoryLock() {
+        when(entityManager.createNativeQuery(any(String.class))).thenReturn(nativeQuery);
+        when(nativeQuery.setParameter(any(String.class), any())).thenReturn(nativeQuery);
+        when(nativeQuery.getSingleResult()).thenReturn(null);
     }
 }

@@ -27,6 +27,8 @@ Quedan fuera del MVP los pagos, WhatsApp, calendarios externos, cuentas de clien
 - PostgreSQL también protege la regla de no solapamiento ante solicitudes simultáneas.
 - Las reservas canceladas no se eliminan y dejan de bloquear el horario.
 - Los cambios de estado y reprogramaciones quedan registrados en el historial.
+- Una misma `Idempotency-Key` con el mismo request devuelve la reserva original; reutilizarla con datos distintos se rechaza.
+- PostgreSQL serializa solicitudes concurrentes para la misma clave y para el mismo bloque horario.
 
 ## Evidencia de calidad
 
@@ -115,5 +117,5 @@ La demostración principal seguirá este flujo:
 
 ## Estado del proyecto
 
-La planificación está cerrada y ya están implementados el modelo de dominio, la persistencia, la capa de aplicación y la API HTTP. La suite actual ejecuta 16 pruebas exitosas, incluida una prueba de integración contra PostgreSQL real con Testcontainers y pruebas MockMvc de validación, conflictos y `traceId`. La siguiente etapa es completar idempotencia y pruebas de concurrencia/API.
+La planificación está cerrada y ya están implementados el modelo de dominio, la persistencia, la capa de aplicación y la API HTTP. La suite actual ejecuta 19 pruebas exitosas, incluida una prueba de integración contra PostgreSQL real con Testcontainers, pruebas MockMvc y escenarios de concurrencia para idempotencia y solapamientos.
 
