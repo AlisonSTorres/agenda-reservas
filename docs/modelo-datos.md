@@ -26,7 +26,7 @@ idempotency_keys: claves temporales independientes de una reserva
 
 | Campo | Tipo | Restricción |
 |---|---|---|
-| `day_of_week` | SMALLINT | PK, 1–7 |
+| `day_of_week` | INTEGER | PK, 1–7 |
 | `closed` | BOOLEAN | NOT NULL |
 | `opens_at` | TIME | Nullable si está cerrado |
 | `closes_at` | TIME | Nullable si está cerrado |
@@ -72,7 +72,7 @@ No se expondrá una operación pública para editar o eliminar eventos de audito
 | Campo | Tipo | Restricción |
 |---|---|---|
 | `key` | VARCHAR(120) | PK |
-| `request_hash` | CHAR(64) | NOT NULL |
+| `request_hash` | VARCHAR(64) | NOT NULL |
 | `response_status` | INTEGER | NOT NULL |
 | `response_body` | JSONB | NOT NULL |
 | `created_at` | TIMESTAMPTZ | NOT NULL |
