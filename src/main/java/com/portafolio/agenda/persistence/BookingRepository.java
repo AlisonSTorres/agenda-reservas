@@ -31,6 +31,7 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
             select b from Booking b
             where b.service.id = :serviceId
               and b.status = com.portafolio.agenda.domain.booking.BookingStatus.CONFIRMED
+              and (:excludedBookingId is null or b.id <> :excludedBookingId)
               and b.startsAt < :endsAt
               and b.endsAt > :startsAt
             order by b.startsAt asc
@@ -38,6 +39,7 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
     List<Booking> findConfirmedOverlaps(
             @Param("serviceId") UUID serviceId,
             @Param("startsAt") Instant startsAt,
-            @Param("endsAt") Instant endsAt
+            @Param("endsAt") Instant endsAt,
+            @Param("excludedBookingId") UUID excludedBookingId
     );
 }

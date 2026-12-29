@@ -58,7 +58,7 @@ Cada regla crítica se relacionará con un riesgo y con una prueba en la [matriz
 
 Java 25, Spring Boot 3.5.x, PostgreSQL, Flyway, JUnit, Mockito, Testcontainers, Postman/Newman y Docker Compose.
 
-## Ejecución del esqueleto
+## Ejecución local
 
 Con Docker instalado:
 
@@ -82,7 +82,7 @@ En Windows PowerShell:
 .\mvnw.cmd test
 ```
 
-La migración de PostgreSQL se encuentra en `src/main/resources/db/migration`. El esqueleto todavía no implementa los endpoints de servicios y reservas; esa será la siguiente rama de desarrollo.
+Las migraciones de PostgreSQL se encuentran en `src/main/resources/db/migration`. La capa de aplicación ya implementa los casos de uso principales de servicios, horarios y reservas; los controladores HTTP y el manejo global de errores serán la siguiente etapa.
 
 ## Criterios de entrega
 
@@ -115,5 +115,5 @@ La demostración principal seguirá este flujo:
 
 ## Estado del proyecto
 
-La fase de planificación está cerrada. El modelo de dominio, el modelo de datos, el contrato de API y la estrategia de pruebas están definidos. La implementación puede comenzar en una nueva rama de funcionalidad a partir de esta base.
+La planificación está cerrada y ya están implementados el modelo de dominio, la persistencia y la capa de aplicación. La suite actual ejecuta 12 pruebas exitosas, incluida una prueba de integración contra PostgreSQL real con Testcontainers. La siguiente etapa es exponer los casos de uso mediante controladores HTTP, validación de entrada y errores consistentes.
 

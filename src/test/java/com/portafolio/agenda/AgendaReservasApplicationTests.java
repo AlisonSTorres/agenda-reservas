@@ -1,7 +1,13 @@
 package com.portafolio.agenda;
 
+import com.portafolio.agenda.persistence.BookingAuditRepository;
+import com.portafolio.agenda.persistence.BookingRepository;
+import com.portafolio.agenda.persistence.BusinessHoursRepository;
+import com.portafolio.agenda.persistence.BusinessServiceRepository;
+import com.portafolio.agenda.persistence.IdempotencyKeyRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.NONE,
@@ -13,6 +19,21 @@ import org.springframework.boot.test.context.SpringBootTest;
         }
 )
 class AgendaReservasApplicationTests {
+
+    @MockitoBean
+    private BusinessServiceRepository businessServiceRepository;
+
+    @MockitoBean
+    private BusinessHoursRepository businessHoursRepository;
+
+    @MockitoBean
+    private BookingRepository bookingRepository;
+
+    @MockitoBean
+    private BookingAuditRepository bookingAuditRepository;
+
+    @MockitoBean
+    private IdempotencyKeyRepository idempotencyKeyRepository;
 
     @Test
     void contextLoads() {

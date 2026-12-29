@@ -56,7 +56,7 @@ class PostgresPersistenceTest {
         );
         auditRepository.saveAndFlush(BookingAudit.created(booking, "admin-demo"));
 
-        assertThat(bookingRepository.findConfirmedOverlaps(service.getId(), start, end))
+        assertThat(bookingRepository.findConfirmedOverlaps(service.getId(), start, end, null))
                 .hasSize(1)
                 .first()
                 .extracting(Booking::getStatus)
