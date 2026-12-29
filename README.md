@@ -58,6 +58,32 @@ Cada regla crítica se relacionará con un riesgo y con una prueba en la [matriz
 
 Java 25, Spring Boot 3.5.x, PostgreSQL, Flyway, JUnit, Mockito, Testcontainers, Postman/Newman y Docker Compose.
 
+## Ejecución del esqueleto
+
+Con Docker instalado:
+
+```bash
+docker compose up --build
+```
+
+La aplicación queda disponible en `http://localhost:8080` y el health check en `http://localhost:8080/actuator/health`.
+
+Para ejecutar la prueba inicial sin levantar la base de datos:
+
+En Linux/macOS:
+
+```bash
+./mvnw test
+```
+
+En Windows PowerShell:
+
+```powershell
+.\mvnw.cmd test
+```
+
+La migración de PostgreSQL se encuentra en `src/main/resources/db/migration`. El esqueleto todavía no implementa los endpoints de servicios y reservas; esa será la siguiente rama de desarrollo.
+
 ## Criterios de entrega
 
 El proyecto se considerará presentable cuando otra persona pueda:
