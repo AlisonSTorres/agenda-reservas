@@ -84,7 +84,18 @@ En Windows PowerShell:
 .\mvnw.cmd test
 ```
 
-Las migraciones de PostgreSQL se encuentran en `src/main/resources/db/migration`. La capa de aplicación y los controladores HTTP ya exponen los casos de uso principales de servicios, horarios y reservas. La siguiente etapa será completar idempotencia, concurrencia y pruebas de API contra el entorno levantado.
+Las migraciones de PostgreSQL se encuentran en `src/main/resources/db/migration`. La capa de aplicación y los controladores HTTP ya exponen los casos de uso principales de servicios, horarios y reservas.
+
+### Ejecutar la colección Postman/Newman
+
+Con la aplicación levantada en `http://localhost:8080`:
+
+```powershell
+npx newman run postman/agenda-reservas.postman_collection.json `
+  -e postman/agenda-reservas.postman_environment.json
+```
+
+La colección cubre creación, solapamiento, intervalo consecutivo, idempotencia, cancelación, historial y errores de validación.
 
 ## Criterios de entrega
 

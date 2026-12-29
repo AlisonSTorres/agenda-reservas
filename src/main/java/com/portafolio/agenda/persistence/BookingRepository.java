@@ -1,9 +1,9 @@
 package com.portafolio.agenda.persistence;
 
 import com.portafolio.agenda.domain.booking.Booking;
-import com.portafolio.agenda.domain.booking.BookingStatus;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -11,23 +11,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-public interface BookingRepository extends JpaRepository<Booking, UUID> {
-
-    @Query("""
-            select b from Booking b
-            where (:from is null or b.startsAt >= :from)
-              and (:to is null or b.startsAt < :to)
-              and (:customer is null or lower(b.customerName) like lower(concat('%', :customer, '%')))
-              and (:status is null or b.status = :status)
-            order by b.startsAt asc
-            """)
-    @EntityGraph(attributePaths = "service")
-    List<Booking> search(
-            @Param("from") Instant from,
-            @Param("to") Instant to,
-            @Param("customer") String customer,
-            @Param("status") BookingStatus status
-    );
+public interface BookingRepository extends JpaRepository<Booking, UUID>, JpaSpecificationExecutor<Booking> {
 
     @Override
     @EntityGraph(attributePaths = "service")

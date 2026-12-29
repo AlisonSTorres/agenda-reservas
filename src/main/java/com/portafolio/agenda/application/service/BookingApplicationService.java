@@ -20,8 +20,10 @@ import com.portafolio.agenda.persistence.BusinessHoursRepository;
 import com.portafolio.agenda.persistence.BusinessServiceRepository;
 import com.portafolio.agenda.persistence.IdempotencyKeyRepository;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.criteria.Predicate;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,7 +34,9 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -213,7 +217,34 @@ public class BookingApplicationService {
     public List<Booking> search(BookingSearchQuery query) {
         String customer = query.customer() == null ? null : query.customer().trim();
         customer = customer == null || customer.isEmpty() ? null : customer;
-        return bookingRepository.search(query.from(), query.to(), customer, query.status());
+        String normalizedCustomer = customer == null ? null : customer.toLowerCase(Locale.ROOT);
+        Specification<Booking> specification = (root, criteriaQuery, criteriaBuilder) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (query.from() != null) {
+                predicates.add(criteriaBuilder.greaterThanOrEqualTo(root.get("startsAt"), query.from()));
+            }
+            if (query.to() != null) {
+                predicates.add(criteriaBuilder.lessThan(root.get("startsAt"), query.to()));
+            }
+            if (normalizedCustomer != null) {
+                predicates.add(criteriaBuilder.like(
+                        criteriaBuilder.lower(root.get("customerName")),
+                        "%" + normalizedCustomer + "%"
+                ));
+            }
+            if (query.status() != null) {
+                predicates.add(criteriaBuilder.equal(root.get("status"), query.status()));
+            }
+            if (criteriaQuery != null
+                    && criteriaQuery.getResultType() != Long.class
+                    && criteriaQuery.getResultType() != long.class) {
+                root.fetch("service");
+                criteriaQuery.distinct(true);
+                criteriaQuery.orderBy(criteriaBuilder.asc(root.get("startsAt")));
+            }
+            return criteriaBuilder.and(predicates.toArray(Predicate[]::new));
+        };
+        return bookingRepository.findAll(specification);
     }
 
     @Transactional

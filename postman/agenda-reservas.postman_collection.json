@@ -1,0 +1,348 @@
+{
+  "info": {
+    "name": "Agenda de reservas - flujo de calidad",
+    "description": "Flujo reproducible para demostrar reglas de negocio, idempotencia, errores consistentes e historial.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 - Crear servicio",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.environment.set('serviceName', 'Corte Newman ' + Date.now());"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('responde 201', function () { pm.response.to.have.status(201); });",
+              "const body = pm.response.json();",
+              "pm.environment.set('serviceId', body.id);",
+              "pm.test('crea un servicio activo', function () { pm.expect(body.active).to.eql(true); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"{{serviceName}}\",\n  \"durationMinutes\": 30\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/services",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "services"]
+        }
+      }
+    },
+    {
+      "name": "02 - Configurar jueves",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('responde 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('configura jueves abierto', function () { pm.expect(pm.response.json().closed).to.eql(false); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"closed\": false,\n  \"opensAt\": \"09:00:00\",\n  \"closesAt\": \"18:00:00\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/business-hours/4",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "business-hours", "4"]
+        }
+      }
+    },
+    {
+      "name": "03 - Crear reserva",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.environment.set('bookingIdempotencyKey', 'booking-demo-' + Date.now());"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('responde 201', function () { pm.response.to.have.status(201); });",
+              "const body = pm.response.json();",
+              "pm.environment.set('bookingId', body.id);",
+              "pm.test('crea reserva confirmada', function () { pm.expect(body.status).to.eql('CONFIRMED'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Idempotency-Key", "value": "{{bookingIdempotencyKey}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"serviceId\": \"{{serviceId}}\",\n  \"customerName\": \"Ana Pérez\",\n  \"customerContact\": \"demo@example.test\",\n  \"startsAt\": \"2027-01-14T13:00:00Z\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/bookings",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "bookings"]
+        }
+      }
+    },
+    {
+      "name": "04 - Repetir reserva con misma Idempotency-Key",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('responde 201', function () { pm.response.to.have.status(201); });",
+              "pm.test('devuelve la misma reserva', function () { pm.expect(pm.response.json().id).to.eql(pm.environment.get('bookingId')); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Idempotency-Key", "value": "{{bookingIdempotencyKey}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"serviceId\": \"{{serviceId}}\",\n  \"customerName\": \"Ana Pérez\",\n  \"customerContact\": \"demo@example.test\",\n  \"startsAt\": \"2027-01-14T13:00:00Z\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/bookings",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "bookings"]
+        }
+      }
+    },
+    {
+      "name": "05 - Rechazar horario solapado",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('responde 409', function () { pm.response.to.have.status(409); });",
+              "pm.test('informa BOOKING_OVERLAP', function () { pm.expect(pm.response.json().code).to.eql('BOOKING_OVERLAP'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Idempotency-Key", "value": "overlap-demo-{{$timestamp}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"serviceId\": \"{{serviceId}}\",\n  \"customerName\": \"Cliente solapado\",\n  \"startsAt\": \"2027-01-14T13:00:00Z\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/bookings",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "bookings"]
+        }
+      }
+    },
+    {
+      "name": "06 - Crear reserva consecutiva",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.environment.set('consecutiveIdempotencyKey', 'consecutive-demo-' + Date.now());"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('responde 201', function () { pm.response.to.have.status(201); });",
+              "const body = pm.response.json();",
+              "pm.environment.set('consecutiveBookingId', body.id);",
+              "pm.test('permite intervalo consecutivo', function () { pm.expect(body.startsAt).to.eql('2027-01-14T13:30:00Z'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Idempotency-Key", "value": "{{consecutiveIdempotencyKey}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"serviceId\": \"{{serviceId}}\",\n  \"customerName\": \"Cliente consecutivo\",\n  \"startsAt\": \"2027-01-14T13:30:00Z\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/bookings",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "bookings"]
+        }
+      }
+    },
+    {
+      "name": "07 - Consultar agenda del día",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('responde 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('muestra las dos reservas', function () { pm.expect(pm.response.json().length).to.be.at.least(2); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/bookings?date=2027-01-14",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "bookings"],
+          "query": [{ "key": "date", "value": "2027-01-14" }]
+        }
+      }
+    },
+    {
+      "name": "08 - Cancelar reserva",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('responde 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('queda cancelada', function () { pm.expect(pm.response.json().status).to.eql('CANCELLED'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reason\": \"Cliente avisó\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/bookings/{{bookingId}}/cancel",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "bookings", "{{bookingId}}", "cancel"]
+        }
+      }
+    },
+    {
+      "name": "09 - Consultar historial",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('responde 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('registra creación y cancelación', function () {",
+              "  const actions = pm.response.json().map(function (event) { return event.action; });",
+              "  pm.expect(actions).to.include('BOOKING_CREATED');",
+              "  pm.expect(actions).to.include('BOOKING_CANCELLED');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/bookings/{{bookingId}}/history",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "bookings", "{{bookingId}}", "history"]
+        }
+      }
+    },
+    {
+      "name": "10 - Validar error de entrada",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('responde 400', function () { pm.response.to.have.status(400); });",
+              "pm.test('devuelve código y traceId', function () {",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.code).to.eql('VALIDATION_ERROR');",
+              "  pm.expect(body.traceId).to.be.a('string').and.not.empty;",
+              "  pm.expect(pm.response.headers.get('X-Trace-Id')).to.eql(body.traceId);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"\",\n  \"durationMinutes\": 0\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/services",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "services"]
+        }
+      }
+    }
+  ]
+}
