@@ -1,0 +1,509 @@
+openapi: 3.0.3
+info:
+  title: Agenda de reservas API
+  version: 0.1.0
+  description: API administrativa para gestionar servicios, horarios y reservas sin solapamientos.
+servers:
+  - url: http://localhost:8080
+    description: Entorno local
+tags:
+  - name: Servicios
+  - name: Horarios
+  - name: Reservas
+  - name: Salud
+paths:
+  /api/services:
+    get:
+      tags: [Servicios]
+      summary: Listar servicios
+      responses:
+        '200':
+          description: Servicios registrados
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Service'
+    post:
+      tags: [Servicios]
+      summary: Crear un servicio
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateServiceRequest'
+      responses:
+        '201':
+          description: Servicio creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Service'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/services/{serviceId}/status:
+    patch:
+      tags: [Servicios]
+      summary: Activar o desactivar un servicio
+      parameters:
+        - $ref: '#/components/parameters/ServiceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ServiceStatusRequest'
+      responses:
+        '200':
+          description: Estado actualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Service'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/business-hours:
+    get:
+      tags: [Horarios]
+      summary: Consultar horarios de atención
+      responses:
+        '200':
+          description: Horarios de lunes a domingo
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BusinessHours'
+  /api/business-hours/{day}:
+    put:
+      tags: [Horarios]
+      summary: Configurar el horario de un día
+      parameters:
+        - name: day
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 7
+          description: Día ISO-8601; lunes es 1 y domingo es 7
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BusinessHoursRequest'
+      responses:
+        '200':
+          description: Horario actualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BusinessHours'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /api/bookings:
+    get:
+      tags: [Reservas]
+      summary: Consultar la agenda
+      parameters:
+        - name: date
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: customer
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/BookingStatus'
+      responses:
+        '200':
+          description: Reservas encontradas
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Booking'
+    post:
+      tags: [Reservas]
+      summary: Crear una reserva
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateBookingRequest'
+      responses:
+        '201':
+          description: Reserva creada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /api/bookings/{bookingId}:
+    get:
+      tags: [Reservas]
+      summary: Consultar una reserva
+      parameters:
+        - $ref: '#/components/parameters/BookingId'
+      responses:
+        '200':
+          description: Reserva encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/bookings/{bookingId}/reschedule:
+    patch:
+      tags: [Reservas]
+      summary: Reprogramar una reserva confirmada
+      parameters:
+        - $ref: '#/components/parameters/BookingId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RescheduleBookingRequest'
+      responses:
+        '200':
+          description: Reserva reprogramada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /api/bookings/{bookingId}/cancel:
+    post:
+      tags: [Reservas]
+      summary: Cancelar una reserva
+      parameters:
+        - $ref: '#/components/parameters/BookingId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelBookingRequest'
+      responses:
+        '200':
+          description: Reserva cancelada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/bookings/{bookingId}/complete:
+    post:
+      tags: [Reservas]
+      summary: Marcar una reserva como completada
+      parameters:
+        - $ref: '#/components/parameters/BookingId'
+      responses:
+        '200':
+          description: Reserva completada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/bookings/{bookingId}/no-show:
+    post:
+      tags: [Reservas]
+      summary: Registrar ausencia del cliente
+      parameters:
+        - $ref: '#/components/parameters/BookingId'
+      responses:
+        '200':
+          description: Ausencia registrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/bookings/{bookingId}/history:
+    get:
+      tags: [Reservas]
+      summary: Consultar el historial de una reserva
+      parameters:
+        - $ref: '#/components/parameters/BookingId'
+      responses:
+        '200':
+          description: Historial de eventos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AuditEvent'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /actuator/health:
+    get:
+      tags: [Salud]
+      summary: Consultar salud de la aplicación
+      responses:
+        '200':
+          description: Aplicación disponible
+        '503':
+          description: Alguna dependencia no está disponible
+components:
+  parameters:
+    ServiceId:
+      name: serviceId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    BookingId:
+      name: bookingId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema:
+        type: string
+        maxLength: 120
+      description: Clave para que un reintento no cree una reserva duplicada.
+  schemas:
+    Service:
+      type: object
+      required: [id, name, durationMinutes, active, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          maxLength: 100
+        durationMinutes:
+          type: integer
+          minimum: 1
+        active:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    CreateServiceRequest:
+      type: object
+      required: [name, durationMinutes]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        durationMinutes:
+          type: integer
+          minimum: 1
+    ServiceStatusRequest:
+      type: object
+      required: [active]
+      properties:
+        active:
+          type: boolean
+    BusinessHours:
+      type: object
+      required: [dayOfWeek, closed]
+      properties:
+        dayOfWeek:
+          type: integer
+          minimum: 1
+          maximum: 7
+        closed:
+          type: boolean
+        opensAt:
+          type: string
+          format: time
+        closesAt:
+          type: string
+          format: time
+    BusinessHoursRequest:
+      type: object
+      required: [closed]
+      properties:
+        closed:
+          type: boolean
+        opensAt:
+          type: string
+          format: time
+        closesAt:
+          type: string
+          format: time
+    BookingStatus:
+      type: string
+      enum: [CONFIRMED, CANCELLED, COMPLETED, NO_SHOW]
+    Booking:
+      type: object
+      required: [id, serviceId, customerName, startsAt, endsAt, status, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        serviceId:
+          type: string
+          format: uuid
+        customerName:
+          type: string
+          maxLength: 100
+        customerContact:
+          type: string
+          maxLength: 150
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        status:
+          $ref: '#/components/schemas/BookingStatus'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    CreateBookingRequest:
+      type: object
+      required: [serviceId, customerName, startsAt]
+      properties:
+        serviceId:
+          type: string
+          format: uuid
+        customerName:
+          type: string
+          minLength: 1
+          maxLength: 100
+        customerContact:
+          type: string
+          maxLength: 150
+        startsAt:
+          type: string
+          format: date-time
+    RescheduleBookingRequest:
+      type: object
+      required: [startsAt]
+      properties:
+        startsAt:
+          type: string
+          format: date-time
+    CancelBookingRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 255
+    AuditEvent:
+      type: object
+      required: [id, bookingId, action, actor, occurredAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        bookingId:
+          type: string
+          format: uuid
+        action:
+          type: string
+        fromStatus:
+          $ref: '#/components/schemas/BookingStatus'
+        toStatus:
+          $ref: '#/components/schemas/BookingStatus'
+        previousStartsAt:
+          type: string
+          format: date-time
+        newStartsAt:
+          type: string
+          format: date-time
+        actor:
+          type: string
+        reason:
+          type: string
+        occurredAt:
+          type: string
+          format: date-time
+    Error:
+      type: object
+      required: [type, title, status, detail, code, traceId]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        code:
+          type: string
+        traceId:
+          type: string
+  responses:
+    BadRequest:
+      description: Datos inválidos
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Recurso inexistente
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Conflict:
+      description: Conflicto con el estado actual o el horario
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    UnprocessableEntity:
+      description: Regla de negocio incumplida
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
