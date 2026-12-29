@@ -38,7 +38,7 @@ El proyecto incluirá:
 - Pruebas de concurrencia para reservas simultáneas.
 - Colección Postman ejecutable con Newman.
 - Contrato OpenAPI.
-- Manejo global de errores con códigos funcionales y `traceId`.
+- Manejo global de errores con códigos funcionales y `traceId` en respuesta, header y logs.
 - Logs sin credenciales ni información sensible innecesaria.
 - Pipeline de integración continua.
 - Docker Compose para reproducir el entorno.
@@ -82,7 +82,7 @@ En Windows PowerShell:
 .\mvnw.cmd test
 ```
 
-Las migraciones de PostgreSQL se encuentran en `src/main/resources/db/migration`. La capa de aplicación ya implementa los casos de uso principales de servicios, horarios y reservas; los controladores HTTP y el manejo global de errores serán la siguiente etapa.
+Las migraciones de PostgreSQL se encuentran en `src/main/resources/db/migration`. La capa de aplicación y los controladores HTTP ya exponen los casos de uso principales de servicios, horarios y reservas. La siguiente etapa será completar idempotencia, concurrencia y pruebas de API contra el entorno levantado.
 
 ## Criterios de entrega
 
@@ -115,5 +115,5 @@ La demostración principal seguirá este flujo:
 
 ## Estado del proyecto
 
-La planificación está cerrada y ya están implementados el modelo de dominio, la persistencia y la capa de aplicación. La suite actual ejecuta 12 pruebas exitosas, incluida una prueba de integración contra PostgreSQL real con Testcontainers. La siguiente etapa es exponer los casos de uso mediante controladores HTTP, validación de entrada y errores consistentes.
+La planificación está cerrada y ya están implementados el modelo de dominio, la persistencia, la capa de aplicación y la API HTTP. La suite actual ejecuta 16 pruebas exitosas, incluida una prueba de integración contra PostgreSQL real con Testcontainers y pruebas MockMvc de validación, conflictos y `traceId`. La siguiente etapa es completar idempotencia y pruebas de concurrencia/API.
 

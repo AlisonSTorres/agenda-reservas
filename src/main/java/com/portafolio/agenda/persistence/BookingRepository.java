@@ -2,6 +2,7 @@ package com.portafolio.agenda.persistence;
 
 import com.portafolio.agenda.domain.booking.Booking;
 import com.portafolio.agenda.domain.booking.BookingStatus;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -20,12 +21,17 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
               and (:status is null or b.status = :status)
             order by b.startsAt asc
             """)
+    @EntityGraph(attributePaths = "service")
     List<Booking> search(
             @Param("from") Instant from,
             @Param("to") Instant to,
             @Param("customer") String customer,
             @Param("status") BookingStatus status
     );
+
+    @Override
+    @EntityGraph(attributePaths = "service")
+    java.util.Optional<Booking> findById(UUID bookingId);
 
     @Query("""
             select b from Booking b
