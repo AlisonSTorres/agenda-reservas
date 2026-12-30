@@ -97,6 +97,16 @@ npx newman run postman/agenda-reservas.postman_collection.json `
 
 La colección cubre creación, solapamiento, intervalo consecutivo, idempotencia, cancelación, historial y errores de validación.
 
+## Integración continua
+
+El workflow de [GitHub Actions](.github/workflows/ci.yml) se ejecuta en cada `push`, pull request o ejecución manual. Comprueba que:
+
+1. El proyecto compila y pasa las pruebas unitarias, de integración y de concurrencia con Maven.
+2. La imagen Docker se construye y la aplicación responde correctamente en `/actuator/health`.
+3. La colección Postman se ejecuta con Newman contra la aplicación levantada en Docker Compose.
+
+Un cambio no se considera listo si alguna de estas etapas falla.
+
 ## Criterios de entrega
 
 El proyecto se considerará presentable cuando otra persona pueda:
