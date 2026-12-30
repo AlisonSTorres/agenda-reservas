@@ -27,6 +27,8 @@ Quedan fuera del MVP los pagos, WhatsApp, calendarios externos, cuentas de clien
 - PostgreSQL también protege la regla de no solapamiento ante solicitudes simultáneas.
 - Las reservas canceladas no se eliminan y dejan de bloquear el horario.
 - Los cambios de estado y reprogramaciones quedan registrados en el historial.
+- Una misma `Idempotency-Key` con el mismo request devuelve la reserva original; reutilizarla con datos distintos se rechaza.
+- PostgreSQL serializa solicitudes concurrentes para la misma clave y para el mismo bloque horario.
 
 ## Evidencia de calidad
 
@@ -38,7 +40,7 @@ El proyecto incluirá:
 - Pruebas de concurrencia para reservas simultáneas.
 - Colección Postman ejecutable con Newman.
 - Contrato OpenAPI.
-- Manejo global de errores con códigos funcionales y `traceId`.
+- Manejo global de errores con códigos funcionales y `traceId` en respuesta, header y logs.
 - Logs sin credenciales ni información sensible innecesaria.
 - Pipeline de integración continua.
 - Docker Compose para reproducir el entorno.
@@ -57,6 +59,53 @@ Cada regla crítica se relacionará con un riesgo y con una prueba en la [matriz
 ### Stack
 
 Java 25, Spring Boot 3.5.x, PostgreSQL, Flyway, JUnit, Mockito, Testcontainers, Postman/Newman y Docker Compose.
+
+## Ejecución local
+
+Con Docker instalado:
+
+```bash
+docker compose up --build
+```
+
+La aplicación queda disponible en `http://localhost:8080` y el health check en `http://localhost:8080/actuator/health`.
+
+Para ejecutar la prueba inicial sin levantar la base de datos:
+
+En Linux/macOS:
+
+```bash
+./mvnw test
+```
+
+En Windows PowerShell:
+
+```powershell
+.\mvnw.cmd test
+```
+
+Las migraciones de PostgreSQL se encuentran en `src/main/resources/db/migration`. La capa de aplicación y los controladores HTTP ya exponen los casos de uso principales de servicios, horarios y reservas.
+
+### Ejecutar la colección Postman/Newman
+
+Con la aplicación levantada en `http://localhost:8080`:
+
+```powershell
+npx newman run postman/agenda-reservas.postman_collection.json `
+  -e postman/agenda-reservas.postman_environment.json
+```
+
+La colección cubre creación, solapamiento, intervalo consecutivo, idempotencia, cancelación, historial y errores de validación.
+
+## Integración continua
+
+El workflow de [GitHub Actions](.github/workflows/ci.yml) se ejecuta en cada `push`, pull request o ejecución manual. Comprueba que:
+
+1. El proyecto compila y pasa las pruebas unitarias, de integración y de concurrencia con Maven.
+2. La imagen Docker se construye y la aplicación responde correctamente en `/actuator/health`.
+3. La colección Postman se ejecuta con Newman contra la aplicación levantada en Docker Compose.
+
+Un cambio no se considera listo si alguna de estas etapas falla.
 
 ## Criterios de entrega
 
@@ -89,5 +138,5 @@ La demostración principal seguirá este flujo:
 
 ## Estado del proyecto
 
-La fase de planificación está cerrada. El modelo de dominio, el modelo de datos, el contrato de API y la estrategia de pruebas están definidos. La implementación puede comenzar en una nueva rama de funcionalidad a partir de esta base.
+La planificación está cerrada y ya están implementados el modelo de dominio, la persistencia, la capa de aplicación y la API HTTP. La suite actual ejecuta 19 pruebas exitosas, incluida una prueba de integración contra PostgreSQL real con Testcontainers, pruebas MockMvc y escenarios de concurrencia para idempotencia y solapamientos.
 

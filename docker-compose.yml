@@ -1,0 +1,32 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-agenda_reservas}
+      POSTGRES_USER: ${POSTGRES_USER:-agenda}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-agenda}
+    ports:
+      - "5432:5432"
+    volumes:
+      - agenda-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-agenda_reservas}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-agenda}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-agenda}
+      APP_TIMEZONE: ${APP_TIMEZONE:-America/Santiago}
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  agenda-postgres-data:
